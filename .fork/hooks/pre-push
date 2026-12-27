@@ -1,0 +1,19 @@
+#!/bin/sh
+# Refuses a push to barismd/BariStore, and a pr/* branch that carries a fork-only path (.fork/paths).
+url="$2"
+case "$url" in *barismd/BariStore*) echo "pre-push: this fork never pushes to barismd/BariStore." >&2; exit 1;; esac
+root=$(git rev-parse --show-toplevel)
+paths=$(tr -d '\r' < "$root/.fork/paths" | sed -e '/^#/d' -e '/^[[:space:]]*$/d')
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in refs/heads/pr/*) ;; *) continue;; esac
+    [ "$local_sha" = "$zero" ] && continue
+    # shellcheck disable=SC2086
+    found=$(git ls-tree -r --name-only "$local_sha" -- $paths)
+    if [ -n "$found" ]; then
+        echo "pre-push: ${remote_ref#refs/heads/} carries fork-only files; make it with .fork/export-pr.sh:" >&2
+        echo "$found" | sed 's/^/  /' >&2
+        exit 1
+    fi
+done
+exit 0

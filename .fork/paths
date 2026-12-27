@@ -1,0 +1,11 @@
+# Fork-only paths: kept in this fork, never in an upstream pull request.
+# One path per line, a file or a folder, from the repository's root. Read by .fork/export-pr.sh and .fork/hooks/pre-push.
+.scratch
+docs/agents
+docs/adr
+GLOSSARY.md
+GLOSSARY-MAP.md
+CLAUDE.md
+.claude
+.fork
+PR.md

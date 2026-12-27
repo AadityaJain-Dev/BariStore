@@ -1,0 +1,2 @@
+# Scripts run by sh: keep LF line ends on every checkout.
+* text eol=lf
