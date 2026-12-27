@@ -1,4 +1,42 @@
 {
+ "1.7.3": {
+  "en": [
+   "Each source in Options › Sources shows its own icon."
+  ],
+  "es": [
+   "Cada fuente en Opciones › Fuentes muestra su propio icono."
+  ],
+  "pt": [
+   "Cada fonte em Opções › Fontes mostra o próprio ícone."
+  ],
+  "fr": [
+   "Chaque source dans Options › Sources affiche sa propre icône."
+  ],
+  "it": [
+   "Ogni sorgente in Opzioni › Sorgenti mostra la propria icona."
+  ],
+  "nl": [
+   "Elke bron in Opties › Bronnen toont zijn eigen symbool."
+  ],
+  "tr": [
+   "Seçenekler › Kaynaklar'daki her kaynak kendi simgesini gösterir."
+  ],
+  "ru": [
+   "Каждый источник в разделе «Параметры» › «Источники» показывает свой значок."
+  ],
+  "ar": [
+   "يظهر كل مصدر في الخيارات › المصادر بأيقونته الخاصة."
+  ],
+  "zh": [
+   "“选项 › 源”中的每个源都显示自己的图标。"
+  ],
+  "zh-Hant": [
+   "「選項 › 來源」中的每個來源都會顯示自己的圖像。"
+  ],
+  "ja": [
+   "「オプション › ソース」の各ソースに、それぞれのアイコンが表示されます。"
+  ]
+ },
  "1.7.2": {
   "en": [
    "Plugins whose signature is damaged, such as WCDuoStyle.dylib, are signed instead of stopping the install.",

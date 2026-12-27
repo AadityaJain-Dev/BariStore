@@ -185,7 +185,7 @@ function pic(url, dropBox) {
 /** A few pictures at a time, those near the screen first: BariStore makes each one ready on the device, and
  *  dozens at once only made every one of them slow. Icons have a wider lane of their own. */
 const LANES = { icon: { max: 8, busy: 0, queue: [] }, shot: { max: 3, busy: 0, queue: [] } };
-const laneOf = (img) => img.closest(".icon") ? LANES.icon : LANES.shot;
+const laneOf = (img) => img.closest(".icon, .srcpic") ? LANES.icon : LANES.shot;
 const picObserver = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { picObserver.unobserve(e.target); laneOf(e.target).queue.push(e.target); }
   pumpPics();
