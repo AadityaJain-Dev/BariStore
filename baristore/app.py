@@ -1212,10 +1212,11 @@ class App:
         """Pictures no app or source shows now go; every app's icon made ready."""
         from . import icons, modules
         with self.lock:
-            catalog = self.i["catalog"]
+            catalog, listed = self.i["catalog"], self.i["sources"]
         # Each app as its sources show it too (`by_source`: an app several sources list).
         shown = [f for a in catalog for f in [a, *(a.get("by_source") or {}).values()]]
         keep = [u for f in shown for u in (f.get("screenshots") or []) + [f.get("icon") or ""]]
+        keep += [s.get("icon", "") for s in listed]
         keep += [u for e in install.installed() for u in (e.shown_icon(), e.icon_url)]
         keep += [a["icon"] for a in lcapps.saved_apps()]
         keep += [u for a in modules.on_offer().values() for u in a["screenshots"] + [a["icon"]]]

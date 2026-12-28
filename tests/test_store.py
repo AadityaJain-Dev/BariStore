@@ -415,6 +415,44 @@ class Sources(unittest.TestCase):
         self.assertNotIn("by_source", read)
         self.assertEqual(store.as_shown(old, merged["versions"][1])["description"], "Alpha")
 
+    def test_a_source_names_its_icon(self):
+        """AltStore's `iconURL`, else ESign's `META.repoIcon`; an https address only."""
+        icon = "https://icons.example/s.png"
+        for given, wanted in (({"iconURL": icon}, icon), ({"META": {"repoIcon": icon}}, icon),
+                              ({"iconURL": "http://icons.example/s.png", "META": {"repoIcon": icon}}, icon),
+                              ({}, ""), ({"iconURL": 7}, ""), ({"iconURL": ["x"]}, ""), ({"META": "x"}, ""),
+                              ({"iconURL": "http://icons.example/s.png"}, ""), ({"iconURL": "data:image/png,x"}, ""),
+                              ({"iconURL": "https://icons.example/a b.png"}, "")):
+            self.assertEqual(store.source_icon(given), wanted, given)
+
+        url = "https://a.example/s.json"
+        answers = [dict(doc("A", "com.a"), iconURL=icon)]
+        # A list and a kept file from 1.7.2 have no icon: none until the source is read again, and no error.
+        store.save_sources([store.source(url, "A", n=0)])
+        store.keep({"url": url, "name": "A", "identifier": "", "apps": [], "news": [], "at": 0})
+        self.assertEqual(store.sources()[0]["icon"], "")
+        self.assertEqual(store.build().listed[0]["icon"], "")
+        with Fetches(lambda u: answers[0]):
+            listed = store.refresh().listed
+            self.assertEqual(listed[0]["icon"], icon)
+            self.assertEqual(store.sources()[0]["icon"], icon)
+            self.assertEqual(store.kept(url)["icon"], icon)
+            # A new icon replaces it; one taken away goes.
+            answers[0] = dict(doc("A", "com.a"), META={"repoIcon": "https://icons.example/new.png"})
+            self.assertEqual(store.refresh().listed[0]["icon"], "https://icons.example/new.png")
+            answers[0] = doc("A", "com.a")
+            self.assertEqual(store.refresh().listed[0]["icon"], "")
+            self.assertNotIn("icon", json.loads(store.state.read_text("sources.json"))[0])
+            # Added, imported or turned on again, a source has its icon at once.
+            answers[0] = dict(doc("B", "com.b"), iconURL=icon)
+            self.assertEqual(store.add("https://b.example/s.json")["icon"], icon)
+            store.set_off(url, True)
+            store.set_off(url, False, store.read_source(url))
+        self.assertEqual(store.sources()[0]["icon"], icon)
+        names, _ = store.import_batch([{"url": "https://c.example/s.json", "name": "C", "identifier": "",
+                                        "icon": icon, "apps": [], "news": [], "at": 0}])
+        self.assertEqual((names, store.sources()[-1]["icon"]), (["C"], icon))
+
     def test_sources_that_do_not_answer_keep_their_cached_versions(self):
         def version(src, number):
             return {"source": src, "source_url": "https://%s.example/s.json" % src, "channel": "", "version": number,
