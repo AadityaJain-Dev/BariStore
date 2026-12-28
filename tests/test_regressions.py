@@ -252,6 +252,17 @@ class Changes(unittest.TestCase):
         lcapps.add_bookmark(link, "Demo")
         self.assertEqual(lcapps.bookmark_url(key), link)
 
+    def test_a_source_icon_stays_in_the_picture_cache(self):
+        store.add(URL, read=dict(source(), icon="https://icons.example/s.png"))
+        self.app.sources_changed()
+        kept = []
+        with patch("baristore.icons.prune", kept.extend), patch("baristore.icons.prefetch"):
+            self.app._pictures()
+            for t in threading.enumerate():
+                if t.name == "icons":
+                    t.join(5)
+        self.assertIn("https://icons.example/s.png", kept)
+
     def test_offer_replaced_at_same_index(self):
         store.add(URL, read=source())
         store.add(URL + "B", read=source("B", URL + "B"))
