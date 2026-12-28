@@ -1212,7 +1212,9 @@ class App:
         from . import icons, modules
         with self.lock:
             catalog, listed = self.i["catalog"], self.i["sources"]
-        keep = [u for a in catalog for u in a.get("screenshots", []) + [a.get("icon", "")]]
+        # Each app as its sources show it too (`by_source`: an app several sources list).
+        shown = [f for a in catalog for f in [a, *(a.get("by_source") or {}).values()]]
+        keep = [u for f in shown for u in (f.get("screenshots") or []) + [f.get("icon") or ""]]
         keep += [s.get("icon", "") for s in listed]
         keep += [u for e in install.installed() for u in (e.shown_icon(), e.icon_url)]
         keep += [a["icon"] for a in lcapps.saved_apps()]
@@ -1220,7 +1222,7 @@ class App:
 
         def pictures():
             icons.prune(keep)
-            icons.prefetch([a.get("icon", "") for a in catalog], icons.ICON)
+            icons.prefetch(list(dict.fromkeys(f.get("icon") or "" for f in shown)), icons.ICON)
 
         threading.Thread(target=pictures, daemon=True, name="icons").start()
 
@@ -1908,7 +1910,7 @@ class App:
                 raise TaskError("The IPA is another app: %s." % original)
         e = Installed(original_id=entry["bundle_id"], name=v.get("app_name") or entry["name"], version=v["version"],
                       source_url="" if entry.get("module") and v.get("sha256") else v["url"],
-                      ipa_path=ipa_path, icon_url=entry["icon"], store_key=entry["key"], origin=v["source_url"],
+                      ipa_path=ipa_path, icon_url=store.as_shown(entry, v)["icon"], store_key=entry["key"], origin=v["source_url"],
                       channel=v["channel"], version_date=v.get("date", ""))
         opts = opts.but(copy=v.get("copy") or "")
         reuse = replacing(e, reuse)

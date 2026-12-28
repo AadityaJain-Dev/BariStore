@@ -376,6 +376,41 @@ class Sources(unittest.TestCase):
         self.assertEqual(store.listed_as(again, "https://mirror.example/one.json/")["url"], "https://a.example/one.json")
         self.assertEqual(again[0]["identifier"], "com.one.source")
 
+    def test_an_app_several_sources_list_keeps_what_each_says(self):
+        """One app, a version from each source; each version shows what its own source says (issue 01)."""
+        def app(name, version, description, icon, shots=(), **more):
+            return dict({"bundleIdentifier": "com.example.app", "name": name, "developerName": name + " team",
+                         "localizedDescription": description, "iconURL": icon, "screenshotURLs": list(shots),
+                         "versions": [{"version": version, "downloadURL": "https://dl.example/%s.ipa" % version}]}, **more)
+
+        docs = {"https://a.example/s.json": {"name": "A", "apps": [
+                    app("Tweak A", "1.0", "Alpha", "https://a.example/i.png", ["https://a.example/1.png"],
+                        category="social"),
+                    {"bundleIdentifier": "com.only.a", "name": "Only A", "downloadURL": "https://dl.example/o.ipa",
+                     "version": "1"}]},
+                "https://b.example/s.json": {"name": "B", "apps": [app("Tweak B", "2.0", "Beta", "https://b.example/i.png")]},
+                "https://c.example/s.json": {"name": "C", "apps": [app("Tweak C", "1.0", "Gamma", "")]}}
+        with Fetches(docs.get):
+            store.save_sources([store.source(u, u, n=k) for k, u in enumerate(docs)])
+            catalog = {a["key"]: a for a in store.refresh().catalog}
+        merged = catalog["com.example.app"]
+        # The app itself is still the first source's, as before.
+        self.assertEqual((merged["name"], merged["description"], merged["icon"]), ("Tweak A", "Alpha", "https://a.example/i.png"))
+        self.assertEqual(sorted(merged["by_source"]), sorted(docs))
+        shown = {v["source"]: store.as_shown(merged, v) for v in merged["versions"]}
+        self.assertEqual({k: (f["name"], f["developer"], f["description"], f["icon"]) for k, f in shown.items()},
+                         {"A": ("Tweak A", "Tweak A team", "Alpha", "https://a.example/i.png"),
+                          "B": ("Tweak B", "Tweak B team", "Beta", "https://b.example/i.png"),
+                          "C": ("Tweak C", "Tweak C team", "Gamma", "https://a.example/i.png")})
+        # What a source does not give is the app's: A's screenshots and category for B's version.
+        self.assertEqual((shown["B"]["screenshots"], shown["B"]["category"]), (["https://a.example/1.png"], "social"))
+        # An app one source lists is as it was, with nothing more kept.
+        self.assertNotIn("by_source", catalog["com.only.a"])
+        self.assertEqual(store.as_shown(catalog["com.only.a"], catalog["com.only.a"]["versions"][0])["name"], "Only A")
+        # A catalog from 1.7.2 has none: each version shows the app's.
+        old = {k: x for k, x in merged.items() if k != "by_source"}
+        self.assertEqual(store.as_shown(old, merged["versions"][1])["description"], "Alpha")
+
     def test_a_source_names_its_icon(self):
         """AltStore's `iconURL`, else ESign's `META.repoIcon`; an https address only."""
         icon = "https://icons.example/s.png"

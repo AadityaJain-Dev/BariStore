@@ -1,40 +1,52 @@
 {
  "1.7.3": {
   "en": [
-   "Each source in Options › Sources shows its own icon."
+   "Each source in Options › Sources shows its own icon.",
+   "An app that several sources list shows the name, description, icon and screenshots of the version you pick."
   ],
   "es": [
-   "Cada fuente en Opciones › Fuentes muestra su propio icono."
+   "Cada fuente en Opciones › Fuentes muestra su propio icono.",
+   "Una app que ofrecen varias fuentes muestra el nombre, la descripción, el icono y las capturas de la versión que elijas."
   ],
   "pt": [
-   "Cada fonte em Opções › Fontes mostra o próprio ícone."
+   "Cada fonte em Opções › Fontes mostra o próprio ícone.",
+   "Um app oferecido por várias fontes mostra o nome, a descrição, o ícone e as capturas da versão que você escolher."
   ],
   "fr": [
-   "Chaque source dans Options › Sources affiche sa propre icône."
+   "Chaque source dans Options › Sources affiche sa propre icône.",
+   "Une app proposée par plusieurs sources affiche le nom, la description, l'icône et les captures de la version choisie."
   ],
   "it": [
-   "Ogni sorgente in Opzioni › Sorgenti mostra la propria icona."
+   "Ogni sorgente in Opzioni › Sorgenti mostra la propria icona.",
+   "Un'app offerta da più sorgenti mostra il nome, la descrizione, l'icona e gli screenshot della versione scelta."
   ],
   "nl": [
-   "Elke bron in Opties › Bronnen toont zijn eigen symbool."
+   "Elke bron in Opties › Bronnen toont zijn eigen symbool.",
+   "Een app die meerdere bronnen aanbieden, toont de naam, beschrijving, het symbool en de schermafbeeldingen van de gekozen versie."
   ],
   "tr": [
-   "Seçenekler › Kaynaklar'daki her kaynak kendi simgesini gösterir."
+   "Seçenekler › Kaynaklar'daki her kaynak kendi simgesini gösterir.",
+   "Birden fazla kaynağın sunduğu bir uygulama, seçtiğiniz sürümün adını, açıklamasını, simgesini ve ekran görüntülerini gösterir."
   ],
   "ru": [
-   "Каждый источник в разделе «Параметры» › «Источники» показывает свой значок."
+   "Каждый источник в разделе «Параметры» › «Источники» показывает свой значок.",
+   "Приложение из нескольких источников показывает название, описание, значок и снимки экрана выбранной версии."
   ],
   "ar": [
-   "يظهر كل مصدر في الخيارات › المصادر بأيقونته الخاصة."
+   "يظهر كل مصدر في الخيارات › المصادر بأيقونته الخاصة.",
+   "التطبيق الذي تعرضه عدة مصادر يُظهر اسم الإصدار الذي تختاره ووصفه وأيقونته ولقطات شاشته."
   ],
   "zh": [
-   "“选项 › 源”中的每个源都显示自己的图标。"
+   "“选项 › 源”中的每个源都显示自己的图标。",
+   "多个源提供的 App 会显示你所选版本的名称、描述、图标和截屏。"
   ],
   "zh-Hant": [
-   "「選項 › 來源」中的每個來源都會顯示自己的圖像。"
+   "「選項 › 來源」中的每個來源都會顯示自己的圖像。",
+   "多個來源提供的 App 會顯示你所選版本的名稱、描述、圖像和截圖。"
   ],
   "ja": [
-   "「オプション › ソース」の各ソースに、それぞれのアイコンが表示されます。"
+   "「オプション › ソース」の各ソースに、それぞれのアイコンが表示されます。",
+   "複数のソースにあるAppは、選んだバージョンの名前、説明、アイコン、スクリーンショットを表示します。"
   ]
  },
  "1.7.2": {
