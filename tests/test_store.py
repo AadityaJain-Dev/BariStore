@@ -377,7 +377,7 @@ class Sources(unittest.TestCase):
         self.assertEqual(again[0]["identifier"], "com.one.source")
 
     def test_an_app_several_sources_list_keeps_what_each_says(self):
-        """One app, a version from each source; each version shows what its own source says (issue 01)."""
+        """One app, a version from each source; each version shows what its own source says (issue 146)."""
         def app(name, version, description, icon, shots=(), **more):
             return dict({"bundleIdentifier": "com.example.app", "name": name, "developerName": name + " team",
                          "localizedDescription": description, "iconURL": icon, "screenshotURLs": list(shots),
@@ -396,7 +396,7 @@ class Sources(unittest.TestCase):
         merged = catalog["com.example.app"]
         # The app itself is still the first source's, as before.
         self.assertEqual((merged["name"], merged["description"], merged["icon"]), ("Tweak A", "Alpha", "https://a.example/i.png"))
-        self.assertEqual(sorted(merged["by_source"]), sorted(docs))
+        self.assertEqual(sorted(merged["by_source"]), ["https://b.example/s.json", "https://c.example/s.json"])
         shown = {v["source"]: store.as_shown(merged, v) for v in merged["versions"]}
         self.assertEqual({k: (f["name"], f["developer"], f["description"], f["icon"]) for k, f in shown.items()},
                          {"A": ("Tweak A", "Tweak A team", "Alpha", "https://a.example/i.png"),
@@ -409,6 +409,10 @@ class Sources(unittest.TestCase):
         self.assertEqual(store.as_shown(catalog["com.only.a"], catalog["com.only.a"]["versions"][0])["name"], "Only A")
         # A catalog from 1.7.2 has none: each version shows the app's.
         old = {k: x for k, x in merged.items() if k != "by_source"}
+        # A source whose own file is gone: what the catalog kept of it, not the first's.
+        read = store._from_old_catalog(store.source("https://b.example/s.json", "B"), [merged])["apps"][0]
+        self.assertEqual((read["name"], read["description"], len(read["versions"])), ("Tweak B", "Beta", 1))
+        self.assertNotIn("by_source", read)
         self.assertEqual(store.as_shown(old, merged["versions"][1])["description"], "Alpha")
 
     def test_a_source_names_its_icon(self):
@@ -896,6 +900,25 @@ class MainProfile(unittest.TestCase):
                 # Increased Memory Limit is the app's: its extensions do not ask for it.
                 self.assertEqual(install.INCREASED_MEMORY in ents, d == self.MAIN, d)
 
+    def test_more_memory_for_the_extension_that_runs_apps(self):
+        """An extension with an App ID of its own that came signed with a memory entitlement (LiveContainer's LiveProcess)
+        gets it as the app does; another does not, nor does any while the option is off (issue 140)."""
+        ident = helpers.identity()[0]
+        came = codesign.sign_macho(helpers.macho(0x8000), codesign.Target("x", {install.INCREASED_MEMORY: True}), ident)
+        with zipfile.ZipFile(self.ipa) as z:
+            files = [(n, came if n == self.SHARE + "/S" else z.read(n), 0o755) for n in z.namelist()]
+        d = helpers.scratch("more-memory")
+        self.addCleanup(helpers.rmtree, d)
+        self.ipa = os.path.join(d, "a.ipa")
+        helpers.make_ipa(self.ipa, files)
+        main = "com.a." + self.TEAM
+        for opts, wanted in ((install.Options(increased_memory=True), {main, main + ".share"}),
+                             (install.Options(increased_memory=True, main_profile=True), {main}),
+                             (install.Options(), set())):
+            self.portal = FakePortal(self.cert.der)
+            self.sign(opts)
+            self.assertEqual(self.portal.memory, wanted)
+
     def test_an_app_id_for_each_without_it(self):
         prepared = self.sign(install.Options())
         main = "com.a." + self.TEAM
@@ -1269,6 +1292,30 @@ class Portal(unittest.TestCase):
             self.assertEqual(len(answers), 1)
         finally:
             portal.time.sleep = saved
+
+    def test_more_memory_is_one_request(self):
+        """Increased Memory Limit alone took Extended Virtual Addressing off an App ID that had it (issue 140): both are
+        named at once, and the first alone only where Apple refuses the other (a free team)."""
+        sent, answers = [], []
+
+        class Http:
+            def patch(self, url, headers, body):
+                sent.append([c["relationships"]["capability"]["data"]["id"] for c in
+                             json.loads(body)["data"]["relationships"]["bundleIdCapabilities"]["data"]])
+                status = answers.pop(0)
+                return type("R", (), {"status": status, "ok": status < 300, "read": lambda self: b"no"})()
+
+        p = portal.Portal(type("Gs", (), {"http": Http()})(), None)
+        p._headers = dict
+        app = portal.AppId("1", "com.a.T", "A", {}, 0)
+        both = ["INCREASED_MEMORY_LIMIT", "EXTENDED_VIRTUAL_ADDRESSING"]
+        for given, asked in (([200], [both]), ([403, 200], [both, both[:1]])):
+            answers[:], sent[:] = given, []
+            p.add_increased_memory("T", app)
+            self.assertEqual(sent, asked)
+        answers[:] = [403, 409]
+        with self.assertRaisesRegex(portal.PortalError, "HTTP 409"):
+            p.add_increased_memory("T", app)
 
     def test_an_apple_tv_is_asked_for_as_one(self):
         """What registers a device and makes a profile names tvOS; the list of devices holds every kind."""
@@ -2214,7 +2261,7 @@ class MobileData(NetCase):
             a.mobile_data()
         # The same question for JIT, but in Airplane Mode (mobile data off) none: the device as it is.
         a.on_mobile_data, self.asked, self.net["cellular"] = None, [], False
-        self.assertFalse(a.mobile_data(jit=True))
+        self.assertFalse(a.mobile_data(near=True))
         self.assertEqual(self.asked, [])
         # Any other task in Airplane Mode needs the internet first: it asks.
         self.replies = [("Continue on mobile data", None)]
@@ -2223,6 +2270,26 @@ class MobileData(NetCase):
         self.net["wifi"] = True
         a.on_mobile_data = None
         self.assertFalse(a.mobile_data())
+
+    def test_an_app_is_deleted_in_airplane_mode(self):
+        """Only the device is needed (issue 149): on mobile data the question, then Airplane Mode; in Airplane Mode
+        nothing is asked. The list is read on the same tunnel."""
+        from unittest.mock import patch
+        a, gone, listed = self.app, [], []
+        a.airplane = lambda: "in airplane mode"
+        a.device = lambda wait=True, airplane=False, force=False: "as it is, airplane=%s" % airplane
+        a.load_device_apps = listed.append
+        with patch.object(app_mod.services, "uninstall", lambda s, b: gone.append((s, b))), \
+                patch.object(app_mod.session_mod, "looped", return_value=True):
+            self.replies = [("Continue on mobile data", None)]
+            task = self.run_task(lambda app: app.delete_app("com.a.T"), {"action": "delete"})
+            self.assertFalse(task["error"], task)
+            self.assertEqual((gone, len(self.asked)), ([("in airplane mode", "com.a.T")], 1))
+            a.on_mobile_data, a.mobile_until, self.net["cellular"] = None, 0, False
+            task = self.run_task(lambda app: app.delete_app("com.b.T"), {"action": "delete"})
+            self.assertFalse(task["error"], task)
+        self.assertEqual((gone[1:], len(self.asked)), ([("as it is, airplane=True", "com.b.T")], 1))
+        self.assertEqual(listed, [s for s, _ in gone])
 
     def run_task(self, job, request):
         a = self.app
@@ -2436,7 +2503,7 @@ class MobileData(NetCase):
         a.device = lambda wait=True, airplane=False, force=False: calls.append(airplane) or "session"
         a.task_request = {"action": "jit"}
         out = []
-        t = threading.Thread(target=lambda: out.append(a.jit_session()), name="task")
+        t = threading.Thread(target=lambda: out.append(a.near_device()), name="task")
         t.start()
         while (a.i["task"] or {}).get("wait") != "vpn":
             time.sleep(0.005)
@@ -2449,7 +2516,7 @@ class MobileData(NetCase):
 
         def waits():
             try:
-                a.jit_session()
+                a.near_device()
             except app_mod.Cancelled as e:
                 raised.append(e)
         t = threading.Thread(target=waits, name="task")
@@ -2521,7 +2588,7 @@ class MobileData(NetCase):
         self.app.task_request = {"action": "jit", "command": True}
         self.app.wait_for = lambda *args: self.fail("a Shortcut's command does not wait")
         with self.assertRaises(app_mod.TaskError) as e:
-            self.in_task(self.app.jit_session)
+            self.in_task(self.app.near_device)
         self.assertEqual(str(e.exception), self.session.NO_VPN)
 
     def test_a_check_that_fails_stays_waiting(self):

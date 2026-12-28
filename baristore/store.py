@@ -589,8 +589,13 @@ def _from_old_catalog(s, cached):
 
     def kept_version(v):
         return dict(v, source_url=s["url"], channel="" if v.get("channel") == "stable" else v.get("channel", ""))
-    apps = [dict(a, versions=[kept_version(v) for v in a["versions"] if mine(v.get("source_url", ""))])
-            for a in cached if any(mine(v.get("source_url", "")) for v in a.get("versions", []))]
+    apps = []
+    for a in cached:
+        versions = [v for v in a.get("versions", []) if mine(v.get("source_url", ""))]
+        if versions:
+            a = dict(a, **as_shown(a, versions[0]), versions=[kept_version(v) for v in versions])
+            a.pop("by_source", None)
+            apps.append(a)
     news = [n for n in cached_news() if n.get("source_url") == s["url"]]
     return {"url": s["url"], "name": s["name"], "identifier": s["identifier"], "icon": s.get("icon", ""),
             "apps": apps, "news": news, "at": 0}
@@ -600,16 +605,16 @@ def build(listed=None):
     """The catalog and the news of the sources that are on, from what each
     gave when last read, in the order they were added (a drag changes only
     the order shown); an app two sources have keeps the first's details and
-    both's versions, and each one's own details (`by_source`). Written for
-    the next start. A Built of the list as it is now (`listed`: as the
-    caller has it, else read)."""
+    both's versions, and what the others say of it differently (`by_source`).
+    Written for the next start. A Built of the list as it is now (`listed`:
+    as the caller has it, else read)."""
     with _lock:
         listed = with_errors(listed if listed is not None else sources())
         catalog, news = _build(listed)
         return Built(catalog, news, listed, _gen[0])
 
 
-# What each source says of an app it shares with another: shown with that source's versions (an app's page, its card).
+# What a source says of an app; of one several sources list, each source's is shown with its versions (issue 146).
 SOURCE_FIELDS = ("name", "developer", "subtitle", "description", "icon", "tint", "screenshots", "category")
 
 
@@ -622,7 +627,6 @@ def as_shown(app, v):
 
 def _build(listed):
     news, merged, old = [], {}, None
-    firsts = {}         # each app's first source, and what it said of the app before others filled it in
     for s in sorted((x for x in listed if not x["off"]), key=lambda x: (not x.get("own"), x["n"])):
         read = kept(s["url"])
         if read is None:
@@ -635,9 +639,7 @@ def _build(listed):
             existing = merged.get(app["key"])
             if existing is None:
                 merged[app["key"]] = dict(app, versions=list(app["versions"]))
-                firsts[app["key"]] = s["url"], app
                 continue
-            added = False
             for v in app["versions"]:
                 if not any(x["source_url"] == v["source_url"] and x["channel"] == v["channel"]
                            for x in existing["versions"]):
@@ -647,14 +649,9 @@ def _build(listed):
                     if name and name != existing["name"]:
                         v["app_name"] = name
                     existing["versions"].append(v)
-                    added = True
-            if added:
-                # Each source's own details, once a second source has the app: one source's alone are the app's.
-                by_source = existing.setdefault("by_source", {})
-                if not by_source:
-                    url, said = firsts[app["key"]]
-                    by_source[url] = {k: said.get(k) for k in SOURCE_FIELDS}
-                by_source.setdefault(s["url"], {k: app.get(k) for k in SOURCE_FIELDS})
+            said = {k: app[k] for k in SOURCE_FIELDS if app.get(k) and app[k] != existing.get(k)}
+            if said:
+                existing.setdefault("by_source", {})[s["url"]] = said
             for k in ("icon", "screenshots", "category"):
                 if not existing.get(k):
                     existing[k] = app.get(k)

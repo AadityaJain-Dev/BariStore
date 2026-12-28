@@ -253,7 +253,7 @@ class Changes(unittest.TestCase):
         self.assertEqual(lcapps.bookmark_url(key), link)
 
     def test_an_app_several_sources_list_updates_from_its_own(self):
-        """Installed from A, an app is updated from A alone: B's newer version of the same app is no update (issue 01)."""
+        """Installed from A, an app is updated from A alone: B's newer version of the same app is no update (issue 146)."""
         def read(name, url, version):
             r = source(name, url)
             r["apps"][0]["versions"][0]["version"] = version
