@@ -1,4 +1,42 @@
 {
+ "1.7.3": {
+  "en": [
+   "An app that several sources list shows the name, description, icon and screenshots of the version you pick."
+  ],
+  "es": [
+   "Una app que ofrecen varias fuentes muestra el nombre, la descripción, el icono y las capturas de la versión que elijas."
+  ],
+  "pt": [
+   "Um app oferecido por várias fontes mostra o nome, a descrição, o ícone e as capturas da versão que você escolher."
+  ],
+  "fr": [
+   "Une app proposée par plusieurs sources affiche le nom, la description, l'icône et les captures de la version choisie."
+  ],
+  "it": [
+   "Un'app offerta da più sorgenti mostra il nome, la descrizione, l'icona e gli screenshot della versione scelta."
+  ],
+  "nl": [
+   "Een app die meerdere bronnen aanbieden, toont de naam, beschrijving, het symbool en de schermafbeeldingen van de gekozen versie."
+  ],
+  "tr": [
+   "Birden fazla kaynağın sunduğu bir uygulama, seçtiğiniz sürümün adını, açıklamasını, simgesini ve ekran görüntülerini gösterir."
+  ],
+  "ru": [
+   "Приложение из нескольких источников показывает название, описание, значок и снимки экрана выбранной версии."
+  ],
+  "ar": [
+   "التطبيق الذي تعرضه عدة مصادر يُظهر اسم الإصدار الذي تختاره ووصفه وأيقونته ولقطات شاشته."
+  ],
+  "zh": [
+   "多个源提供的 App 会显示你所选版本的名称、描述、图标和截屏。"
+  ],
+  "zh-Hant": [
+   "多個來源提供的 App 會顯示你所選版本的名稱、描述、圖像和截圖。"
+  ],
+  "ja": [
+   "複数のソースにあるAppは、選んだバージョンの名前、説明、アイコン、スクリーンショットを表示します。"
+  ]
+ },
  "1.7.2": {
   "en": [
    "Plugins whose signature is damaged, such as WCDuoStyle.dylib, are signed instead of stopping the install.",

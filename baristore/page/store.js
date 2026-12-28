@@ -4,13 +4,25 @@
 const CATEGORIES = [["games", "Games", "game", "#2E5BE0"], ["entertainment", "Entertainment", "film", "#E0703A"], ["stores", "Stores", "bag", "#7A4BE0"],
   ["utilities", "Utilities", "wrench", "#1D9A74"], ["developer", "Developer", "code", "#3A4A6B"], ["photo-video", "Photo & Video", "camera", "#D6336C"],
   ["social", "Social", "chat", "#0A84FF"], ["lifestyle", "Lifestyle", "heart", "#E84A5F"], ["other", "Other", "sparkle", "#8E8E93"]];
-function categoryOf(a) { const c = (a.category || "").toLowerCase(); return CATEGORIES.some(([k]) => k === c) ? c : "other"; }
+function categoryOf(a) { const c = (asShown(a).category || "").toLowerCase(); return CATEGORIES.some(([k]) => k === c) ? c : "other"; }
 function categoryName(c) { return c === "all" ? t("All apps") : t(CATEGORIES.find(([k]) => k === c)?.[1] || "Other"); }
 const appOf = (key) => catalogApps().find((a) => a.key === key);
 function matches(a, q) {
   q = (q || "").trim().toLowerCase();
-  return !q || [a.name, a.developer, a.subtitle, a.bundle_id, ...a.versions.map((v) => v.app_name)]
+  return !q || [a.name, a.developer, a.subtitle, a.bundle_id, ...a.versions.map((v) => v.app_name),
+    ...Object.values(a.by_source || {}).flatMap((f) => [f.name, f.developer, f.subtitle])]
     .some((x) => (x || "").toLowerCase().includes(q));
+}
+/** The app as one of its versions shows it (`i`; else the one its page opens on): where several sources list it,
+ *  the name, developer, subtitle, description, icon, tint, screenshots and category that version's source gives,
+ *  each the app's own where that source gives none (store.py, as_shown). */
+function asShown(a, i) {
+  if (!a.by_source) return a;
+  const said = a.by_source[a.versions[i ?? defaultVersion(a)]?.source_url];
+  if (!said) return a;
+  const out = { ...a };
+  for (const [k, x] of Object.entries(said)) if (Array.isArray(x) ? x.length : x) out[k] = x;
+  return out;
 }
 /** BariStore's installs of a store app: from its own catalog entry, or added by hand with its identifier. */
 function copyOf(i, a) { if(a.module)return !!a.bundle_id && (i.ipa_id||i.original_id)===a.bundle_id; return i.store_key ? i.store_key === a.key : i.original_id === a.bundle_id; }
@@ -29,9 +41,10 @@ function appMark(a) {
 }
 /** The whole row opens the app's page. */
 function lockup(a, { i = "", name = "", sub = "" } = {}) {
+  const s = asShown(a, i === "" ? undefined : +i);
   return `<button class="lock" data-key="${esc(a.key)}" data-i="${i}"
-    onclick="openApp(this.dataset.key, this.dataset.i)">${iconHtml(a)}
-    <div class="grow"><div class="nm ell" dir="auto">${esc(name || a.name)}</div><div class="ds ell" dir="auto">${esc(a.module?t("Module")+" · "+moduleById(a.module).manifest.name:sub || shortText(a) || a.developer || "")}</div></div>
+    onclick="openApp(this.dataset.key, this.dataset.i)">${iconHtml(s)}
+    <div class="grow"><div class="nm ell" dir="auto">${esc(name || s.name)}</div><div class="ds ell" dir="auto">${esc(a.module?t("Module")+" · "+moduleById(a.module).manifest.name:sub || shortText(s) || s.developer || "")}</div></div>
     ${appMark(a)}</button>`;
 }
 /** A list shows a batch at a time: the next one when its end comes near (scrolling). */
@@ -77,8 +90,8 @@ VIEWS.home_featured = () => {
     return head + `<div class="empty" style="padding-top:18vh">${S.refreshing ? `<div style="position:relative;height:40px"><span class="spin"></span></div>${t("Loading sources…")}`
       : `${t("No apps.")}<div class="btns"><button class="btn sec" onclick="push({kind:'sources'})">${t("Sources")}</button></div>`}</div>`;
   }
-  const carousel = !hero.length ? "" : `<div class="carousel" onscroll="heroDots(this)">${hero.map((a) => {
-    const c = tintOf(a);
+  const carousel = !hero.length ? "" : `<div class="carousel" onscroll="heroDots(this)">${hero.map((app) => {
+    const a = asShown(app), c = tintOf(a);
     return `<button class="hero" data-key="${esc(a.key)}" onclick="openApp(this.dataset.key)"
       style="background:linear-gradient(140deg, color-mix(in srgb, ${c} 88%, #000) 0%, color-mix(in srgb, ${c} 48%, #000) 100%)">
       ${iconHtml(a, "glyph")}<div class="eyebrow">${t("Recommended")}</div><h3 dir="auto">${esc(a.name)}</h3><p dir="auto">${esc(shortText(a))}</p>
@@ -185,9 +198,13 @@ function copyDefaults(app, p) {
   o.icon = copy.options.icon || "";
   o.icon_url = o.icon ? "custom:" + o.icon : "";
 }
-/** The version an app's page starts on: the newest stable one; a track's (nightly, beta) when no stable one is
- *  left that its developers do not mark (owner, 1.4.0: "if the newest stable is marked outdated, nightly"). */
+/** The version an app's page starts on: the installed copy's (its source and track, as its updates come); else the
+ *  newest stable one; a track's (nightly, beta) when no stable one is left that its developers do not mark (owner,
+ *  1.4.0: "if the newest stable is marked outdated, nightly"). */
 function defaultVersion(a) {
+  const copy = !a.module && (S.installed || []).find((x) => x.store_key && x.store_key === a.key);
+  const mine = copy ? a.versions.findIndex((v) => v.source_url === copy.origin && (v.channel || "") === (copy.channel || "")) : -1;
+  if (mine >= 0) return mine;
   const all = a.versions.map((v, i) => ({ v, i }));
   const usable = all.filter(({ v }) => !v.warning);
   const stable = usable.filter(({ v }) => !v.channel || /^(stable|release)$/i.test(v.channel));
@@ -521,10 +538,10 @@ VIEWS.app = (p) => {
   if (p.offer && a.versions[p.v]?.offer !== p.offer) p.v = a.versions.findIndex((v) => v.offer === p.offer);
   const v = a.versions[p.v], info = p.info;
   if (!v || !p.offer) return pageHtml(a.name, `<div class="notice">${t("This version is no longer offered.")}</div>` + versionRows(a, p));
-  const shots = appShots(a);
+  const s = asShown(a, p.v), shots = appShots(s);
   const ext = info?.state === "ok" ? (info.extensions ? String(info.extensions) : t("None")) : info?.state === "loading" ? "…" : "—";
-  const desc = plain(tr(a.description || "")), notes = plain(v?.notes, v?.version);
-  return installBar(a, p, v?.version) + installHead(a, p, { title: v?.app_name || a.name, sub: a.developer || shortText(a), version: v?.version, lc: "installToLc()" })
+  const desc = plain(tr(s.description || "")), notes = plain(v?.notes, v?.version);
+  return installBar(s, p, v?.version) + installHead(s, p, { title: v?.app_name || s.name, sub: s.developer || shortText(s), version: v?.version, lc: "installToLc()" })
     + (v?.warning ? `<div class="notice">${esc(tr(v.warning))}</div>` : "")
     + (tooOld(v?.min_os) ? `<div class="notice bad">${t("This version needs iOS {0}; this device has {1}.", esc(v.min_os), esc(S.ios))}</div>` : "")
     + `<div class="facts">${versionFact(v.version || "—", installedOf(idChoice(a, p.opts)?.id)?.version)}${factBox(t("Size"), v?.size ? Math.round(v.size / 1e6) + " MB" : "—")}
@@ -754,7 +771,7 @@ function newsApps(n) {
     appsById = new Map();
     for (const a of C.apps) if (!appsById.has(a.bundle_id)) appsById.set(a.bundle_id, a);
   }
-  return (n.apps || []).map((id) => appsById.get(id)).filter(Boolean);
+  return (n.apps || []).map((id) => appsById.get(id)).filter(Boolean).map((a) => asShown(a));
 }
 /** A news item's picture; its app's icon is not one (sources often give it): the row shows that icon anyway. */
 const newsPic = (n) => n.image && !newsApps(n).some((a) => (a.icon || a.icon_url) === n.image) ? n.image : "";

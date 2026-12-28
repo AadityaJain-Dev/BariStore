@@ -359,7 +359,7 @@ function viewerHtml(v) {
 function openViewer(i) {
   const p = cur(), a = appOf(p.key);
   if (!a) return;
-  viewer = { shots: appShots(a) };
+  viewer = { shots: appShots(asShown(a, p.v)) };
   renderOverlay();
   const strip = $("#strip");
   if (strip) strip.scrollLeft = strip.clientWidth * i * (document.documentElement.dir === "rtl" ? -1 : 1);
