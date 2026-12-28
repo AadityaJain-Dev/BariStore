@@ -1,0 +1,6 @@
+#!/bin/sh
+# Removes any line that names an AI agent as co-author: the fork's commits are its owner's alone.
+msg="$1"
+tmp="$msg.fork"
+grep -viE '^co-authored-by:.*(claude|anthropic|codex|openai|chatgpt|gpt|copilot|gemini|cursor|devin|aider)' "$msg" > "$tmp"
+mv "$tmp" "$msg"

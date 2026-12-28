@@ -10,20 +10,6 @@ App Store) since 1.3.0 (owner, 2026-12-01: "Her şey a-shell üzerine olacak"). 
 BariStore's first platforms, before 1.3.0, are gone from it whole: code, texts, documents (owner, 2026-12-26). Only
 their tags stay on GitHub.
 
-## Agent skills
-
-### Issue tracker
-
-Issues are tracked as local markdown files under `.scratch/<feature>/` in this repo. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Use the canonical triage labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context layout: root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
-
 ## Rules
 
 - This file is the instructions of both agents the owner works with, Claude Code and Codex, one or the other
